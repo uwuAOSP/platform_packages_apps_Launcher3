@@ -539,6 +539,7 @@ private fun MainSettingsContent(
                     )
                 }
                 NavigationBarHintPreference(context)
+                TransparentTransientBarsPreference(context)
             }
             Category(title = context.getString(R.string.settings_home_screen_section)) {
                 AddIconsToHomePreference(context)
@@ -712,6 +713,30 @@ private fun DoubleTapToSleepPreference(context: Context) {
                 enabled = newChecked
             }
         },
+    )
+}
+
+@Composable
+private fun TransparentTransientBarsPreference(context: Context) {
+    val key = "uwu_transparent_transient_bars"
+    val resolver = context.contentResolver
+    var enabled by remember(context) {
+        mutableStateOf(Settings.Secure.getInt(resolver, key, 0) == 1)
+    }
+    SwitchPreference(
+        model = object : SwitchPreferenceModel {
+            override val title = context.getString(R.string.transparent_transient_bars_title)
+            override val icon = settingsPreferenceIcon(
+                Icons.Outlined.Gesture,
+                SettingsIconTone.Secondary,
+            )
+            override val checked = { enabled }
+            override val onCheckedChange = { checked: Boolean ->
+                if (Settings.Secure.putInt(resolver, key, if (checked) 1 else 0)) {
+                    enabled = checked
+                }
+            }
+        }
     )
 }
 
