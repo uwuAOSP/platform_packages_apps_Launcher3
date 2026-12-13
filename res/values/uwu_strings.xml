@@ -120,4 +120,5 @@
     <string name="icon_crop_cancel">Cancel crop</string>
     <string name="icon_crop_use">Use</string>
     <string name="icon_crop_instructions">Drag to move and pinch to zoom</string>
+    <string name="transparent_transient_bars_title">Transparent temporary system bars</string>
 </resources>

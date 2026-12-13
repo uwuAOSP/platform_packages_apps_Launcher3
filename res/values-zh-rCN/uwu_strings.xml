@@ -86,4 +86,5 @@
     <string name="icon_crop_cancel">取消裁切</string>
     <string name="icon_crop_use">使用</string>
     <string name="icon_crop_instructions">拖动图片调整位置，双指缩放</string>
+    <string name="transparent_transient_bars_title">临时系统栏背景透明</string>
 </resources>
