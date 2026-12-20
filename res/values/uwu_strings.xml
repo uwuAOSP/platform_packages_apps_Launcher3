@@ -16,6 +16,8 @@
     <string name="google_folder_title" translatable="false">Google</string>
 
     <string name="home_screen_grid">Home screen grid</string>
+    <string name="double_tap_to_sleep_title">Double-tap to sleep</string>
+    <string name="double_tap_to_sleep_summary">Double-tap an empty area of the home screen to turn off the display</string>
     <string name="home_icon_size">Home screen icon size</string>
     <string name="drawer_icon_size">App drawer icon size</string>
     <string name="icon_size_settings_title">Icon size</string>

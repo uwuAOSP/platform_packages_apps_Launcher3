@@ -517,6 +517,11 @@ public class QuickstepLauncher extends Launcher implements RecentsViewContainer,
     }
 
     @Override
+    public void onWorkspaceDoubleTap() {
+        SystemUiProxy.INSTANCE.get(this).onKeyEvent(KeyEvent.KEYCODE_SLEEP, getDisplayId());
+    }
+
+    @Override
     public Stream<SystemShortcut.Factory> getSupportedShortcuts(ItemInfo itemInfo) {
         // Order matters as it affects order of appearance in popup container
         List<SystemShortcut.Factory> shortcuts = new ArrayList(Arrays.asList(

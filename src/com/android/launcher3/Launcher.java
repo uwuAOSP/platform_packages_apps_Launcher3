@@ -2647,6 +2647,9 @@ public class Launcher extends StatefulActivity<LauncherState>
         return !isWorkspaceLoading();
     }
 
+    /** Called when the user double-taps empty space on the home screen. */
+    public void onWorkspaceDoubleTap() { }
+
     public boolean isNaturalScrollingEnabled() {
         return mIsNaturalScrollingEnabled;
     }

@@ -44,6 +44,7 @@ import com.android.launcher3.BoxSelectionHelper;
 import com.android.launcher3.CellLayout;
 import com.android.launcher3.DeviceProfile;
 import com.android.launcher3.Launcher;
+import com.android.launcher3.LauncherPrefs;
 import com.android.launcher3.Workspace;
 import com.android.launcher3.dragndrop.DragLayer;
 import com.android.launcher3.logger.LauncherAtom;
@@ -72,9 +73,12 @@ public class WorkspaceTouchListener extends GestureDetector.SimpleOnGestureListe
     private final Launcher mLauncher;
     private final Workspace<?> mWorkspace;
     private final PointF mTouchDownPoint = new PointF();
+    private final PointF mDoubleTapDownPoint = new PointF();
     private final float mTouchSlop;
 
     private int mLongPressState = STATE_CANCELLED;
+    private boolean mCanDoubleTap;
+    private boolean mDoubleTapPending;
 
     private final GestureDetector mGestureDetector;
     private final BoxSelectionHelper mBoxSelectionHelper;
@@ -203,8 +207,64 @@ public class WorkspaceTouchListener extends GestureDetector.SimpleOnGestureListe
         mLongPressState = STATE_CANCELLED;
     }
 
+    private boolean canHandleDoubleTap(MotionEvent event) {
+        return event.isFromSource(InputDevice.SOURCE_TOUCHSCREEN)
+                && event.getPointerCount() == 1
+                && LauncherPrefs.get(mLauncher).get(LauncherPrefs.DOUBLE_TAP_TO_SLEEP)
+                && canHandleLongPress()
+                && !mWorkspace.isSwitchingState()
+                && !mWorkspace.isPageInTransition()
+                && !mWorkspace.isHandlingTouch()
+                && !mLauncher.getDragController().isDragging();
+    }
+
+    @Override
+    public boolean onDown(MotionEvent event) {
+        mCanDoubleTap = canHandleDoubleTap(event);
+        return false;
+    }
+
+    @Override
+    public boolean onDoubleTap(MotionEvent event) {
+        mDoubleTapPending = mCanDoubleTap && canHandleDoubleTap(event);
+        return mDoubleTapPending;
+    }
+
+    @Override
+    public boolean onDoubleTapEvent(MotionEvent event) {
+        if (!mDoubleTapPending) {
+            return false;
+        }
+        switch (event.getActionMasked()) {
+            case ACTION_DOWN:
+                mDoubleTapDownPoint.set(event.getX(), event.getY());
+                break;
+            case ACTION_MOVE:
+                if (PointF.length(event.getX() - mDoubleTapDownPoint.x,
+                        event.getY() - mDoubleTapDownPoint.y) > mTouchSlop / 2) {
+                    mDoubleTapPending = false;
+                }
+                break;
+            case ACTION_UP:
+                mDoubleTapPending = false;
+                if (canHandleDoubleTap(event)
+                        && PointF.length(event.getX() - mDoubleTapDownPoint.x,
+                                event.getY() - mDoubleTapDownPoint.y) <= mTouchSlop / 2
+                        && event.getEventTime() - event.getDownTime()
+                                < ViewConfiguration.getLongPressTimeout()) {
+                    mLauncher.onWorkspaceDoubleTap();
+                }
+                break;
+            default:
+                mDoubleTapPending = false;
+                break;
+        }
+        return true;
+    }
+
     @Override
     public void onLongPress(MotionEvent event) {
+        mDoubleTapPending = false;
         if (event.getSource() == InputDevice.SOURCE_MOUSE && shouldEnableMouseInteractionChanges(
                 mWorkspace.getContext())) {
             // Stop mouse long press events from showing the menu.

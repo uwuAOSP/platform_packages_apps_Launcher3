@@ -352,6 +352,9 @@ constructor(@ApplicationContext private val encryptedContext: Context) {
         @JvmField
         val WORKSPACE_ITEMS_LABEL_HIDDEN = backedUpItem("pref_workspace_items_label_hidden", false)
 
+        @JvmField
+        val DOUBLE_TAP_TO_SLEEP = backedUpItem("pref_double_tap_to_sleep", false)
+
         // Customizable grid size preferences. A value of -1 means "unset": fall back to the value
         // defined by the selected device profile (GridOption).
         @JvmField

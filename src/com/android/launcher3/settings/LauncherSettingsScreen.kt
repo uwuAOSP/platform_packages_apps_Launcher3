@@ -542,6 +542,7 @@ private fun MainSettingsContent(
             }
             Category(title = context.getString(R.string.settings_home_screen_section)) {
                 AddIconsToHomePreference(context)
+                DoubleTapToSleepPreference(context)
                 Preference(
                     model = object : PreferenceModel {
                         override val title = context.getString(R.string.at_a_glance_title)
@@ -687,6 +688,30 @@ private fun NavigationBarHintPreference(context: Context) {
                 enabled = newChecked
             }
         }
+    )
+}
+
+@Composable
+private fun DoubleTapToSleepPreference(context: Context) {
+    val prefs = remember(context) { LauncherPrefs.get(context) }
+    var enabled by remember(prefs) {
+        mutableStateOf(prefs.get(LauncherPrefs.DOUBLE_TAP_TO_SLEEP))
+    }
+
+    SwitchPreference(
+        model = object : SwitchPreferenceModel {
+            override val title = context.getString(R.string.double_tap_to_sleep_title)
+            override val summary = { context.getString(R.string.double_tap_to_sleep_summary) }
+            override val icon = settingsPreferenceIcon(
+                Icons.Outlined.Gesture,
+                SettingsIconTone.Secondary,
+            )
+            override val checked = { enabled }
+            override val onCheckedChange = { newChecked: Boolean ->
+                prefs.put(LauncherPrefs.DOUBLE_TAP_TO_SLEEP, newChecked)
+                enabled = newChecked
+            }
+        },
     )
 }
 
