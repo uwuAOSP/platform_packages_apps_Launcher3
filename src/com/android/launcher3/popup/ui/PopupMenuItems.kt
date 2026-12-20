@@ -53,6 +53,7 @@ import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.res.colorResource
+import androidx.compose.ui.res.dimensionResource
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -112,10 +113,8 @@ fun PopupMenuItem(
         modifier = modifier.size(popupMenuItemWidth, popupMenuItemHeight),
         shape = RoundedCornerShape(ComposePopupDimens.popupCornerRadius),
         color =
-            colorResource(
-                if (isRowHovered) R.color.materialColorSurfaceVariant
-                else R.color.materialColorSurfaceContainer
-            ),
+            if (!isRowHovered) Color.Transparent
+            else colorResource(R.color.materialColorSurfaceVariant),
         border =
             if (isRowFocused) {
                 BorderStroke(3.dp, colorResource(R.color.materialColorSecondary))
@@ -219,10 +218,8 @@ fun SystemShortcutMenuItem(
                 },
             shape = CircleShape,
             color =
-                colorResource(
-                    if (isHovered) R.color.materialColorSurfaceVariant
-                    else R.color.materialColorSurfaceContainer
-                ),
+                if (!isHovered) Color.Transparent
+                else colorResource(R.color.materialColorSurfaceVariant),
             border =
                 if (isFocused) {
                     BorderStroke(3.dp, colorResource(R.color.materialColorSecondary))
@@ -238,16 +235,17 @@ fun SystemShortcutMenuItem(
                 Icon(
                     painter = painter,
                     contentDescription = null,
+                    modifier = Modifier.size(dimensionResource(R.dimen.system_shortcut_icon_size)),
                     tint = colorResource(R.color.materialColorOnSurface),
                 )
             }
         }
     } else {
         val iconComposable: @Composable () -> Unit = {
-            Spacer(modifier = Modifier.width(systemShortcutIconPadding))
             Icon(
                 painter = painter,
                 contentDescription = null,
+                modifier = Modifier.size(dimensionResource(R.dimen.system_shortcut_icon_size)),
                 tint = colorResource(R.color.materialColorOnSurface),
             )
         }
@@ -376,9 +374,9 @@ fun DeepShortcutMenuItem(
 
 object PopupMenuItemDimens {
     val popupMenuItemHeight = 52.dp
-    val popupMenuItemWidth = 216.dp
-    val popupMenuItemHorizontalPadding = 12.dp
-    val popupMenuItemIconSpacerWidth = 8.dp
+    val popupMenuItemWidth = 224.dp
+    val popupMenuItemHorizontalPadding = 16.dp
+    val popupMenuItemIconSpacerWidth = 18.dp
     val systemShortcutIconPadding = 4.dp
     val deepShortcutIconSize = 32.dp
     val deepShortcutAddButtonSize = 48.dp

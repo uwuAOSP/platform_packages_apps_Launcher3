@@ -26,7 +26,10 @@ import android.view.View
 import android.view.ViewGroup
 import androidx.annotation.CallSuper
 import androidx.annotation.Px
+import androidx.compose.runtime.Composable
 import androidx.compose.ui.platform.ComposeView
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import com.android.launcher3.AbstractFloatingView
 import com.android.launcher3.DragSource
 import com.android.launcher3.DropTarget.DragObject
@@ -123,7 +126,7 @@ open class PopupContainer<T : ActivityContext>(
         activityContext: ActivityContext,
         itemView: View,
     ) {
-        if (Flags.expandableLongPressMenu() && this !is WallpaperPopupContainer) {
+        if (Flags.expandableLongPressMenu()) {
             showComposePopup(
                 systemShortcuts =
                     systemShortcuts.map { popupData ->
@@ -164,7 +167,13 @@ open class PopupContainer<T : ActivityContext>(
 
     protected open fun addSystemShortcutHeader(activityContext: ActivityContext) {}
 
+    protected open fun getComposeHeaderHeight(): Dp = 0.dp
+
+    protected open fun composeHeaderContent(): (@Composable () -> Unit)? = null
+
     open fun showComposePopup(systemShortcuts: List<PopupItem>, deepShortcutCount: Int = 0) {
+        val blurBackgroundHelper = mActivityContext.activityComponent.getBlurBackgroundHelper()
+        blurBackgroundHelper.prepareToOpenContextualMenu()
         mElevation = 0f
         mIsOpen = true
         popupContainer.addView(this)
@@ -237,6 +246,9 @@ open class PopupContainer<T : ActivityContext>(
                             )
                         },
                         onMaxHeightMeasured = { maxHeightPx -> positionAndShow(maxHeightPx) },
+                        blurBackgroundHelper = blurBackgroundHelper,
+                        headerHeight = getComposeHeaderHeight(),
+                        headerContent = composeHeaderContent(),
                     )
                 }
             }

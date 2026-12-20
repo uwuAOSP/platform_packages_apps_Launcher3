@@ -16,6 +16,7 @@
 
 package com.android.launcher3.popup.ui
 
+import android.graphics.Rect
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.core.MutableTransitionState
@@ -39,20 +40,33 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInWindow
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.colorResource
+import androidx.compose.ui.res.dimensionResource
 import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import com.android.launcher3.R
@@ -62,6 +76,7 @@ import com.android.launcher3.popup.ui.PopupMenuItemDimens.popupMenuItemHorizonta
 import com.android.launcher3.popup.ui.PopupMenuItemDimens.popupMenuItemWidth
 import com.android.launcher3.testing.shared.TestProtocol.DEEP_SHORTCUTS_CONTAINER
 import com.android.launcher3.testing.shared.TestProtocol.SYSTEM_SHORTCUTS_CONTAINER
+import com.android.launcher3.util.BlurBackgroundHelper
 import com.android.launcher3.util.compose.testTag
 import com.android.launcher3.util.compose.testTagContainer
 import kotlin.math.max
@@ -91,6 +106,9 @@ fun ComposePopup(
     onAddIconClick: ((ItemInfoWithIcon) -> Unit)?,
     onDeepShortcutLongPress: (ItemInfoWithIcon, Offset) -> Unit,
     onMaxHeightMeasured: ((Int) -> Unit)?,
+    blurBackgroundHelper: BlurBackgroundHelper,
+    headerHeight: Dp = 0.dp,
+    headerContent: (@Composable () -> Unit)? = null,
 ) {
     val state = viewModel.state
 
@@ -105,6 +123,9 @@ fun ComposePopup(
             onAddIconClick,
             onDeepShortcutLongPress,
             onMaxHeightMeasured,
+            blurBackgroundHelper,
+            headerHeight,
+            headerContent,
         )
     }
 }
@@ -151,15 +172,19 @@ private fun ComposePopupContent(
     onAddIconClick: ((ItemInfoWithIcon) -> Unit)?,
     onDeepShortcutLongPress: (ItemInfoWithIcon, Offset) -> Unit,
     onMaxHeightMeasured: ((Int) -> Unit)?,
+    blurBackgroundHelper: BlurBackgroundHelper,
+    headerHeight: Dp = 0.dp,
+    headerContent: (@Composable () -> Unit)? = null,
 ) {
     val density = LocalDensity.current
 
     // Calculate the maximum possible height of the popup based on the current state and style.
     // This value is remembered and only recalculated when 'state' or 'density' changes.
     val maxHeight =
-        remember(targetState, density) {
+        remember(targetState, density, headerHeight) {
             with(density) {
                 val spacerHeight = ComposePopupDimens.popupContentSpacerHeight.toPx()
+                val extraHeaderPx = headerHeight.toPx()
 
                 if (targetState.mainSegmentsStyle == MainSegmentsStyle.ACCORDION) {
                     val expandPopupMenuButtonHeight = popupMenuItemHeight.toPx()
@@ -178,7 +203,10 @@ private fun ComposePopupContent(
                     val heightDeepExpanded =
                         expandPopupMenuButtonHeight + deepShortcutsHeight + spacerHeight
                     val heightSystemExpanded =
-                        expandPopupMenuButtonHeight + systemShortcutsHeight + spacerHeight
+                        expandPopupMenuButtonHeight +
+                            systemShortcutsHeight +
+                            spacerHeight +
+                            extraHeaderPx
                     max(heightDeepExpanded, heightSystemExpanded).toInt()
                 } else { // MainSegmentsStyle.LIST
                     var systemShortcutsHeight = 0f
@@ -202,7 +230,8 @@ private fun ComposePopupContent(
                             ComposePopupDimens.systemShortcutsDividerHeight.toPx()
                     }
 
-                    (systemShortcutsHeight + deepShortcutsHeight + spacerHeight).toInt()
+                    (systemShortcutsHeight + deepShortcutsHeight + spacerHeight + extraHeaderPx)
+                        .toInt()
                 }
             }
         }
@@ -232,6 +261,8 @@ private fun ComposePopupContent(
             onClickListener = onClickListener,
             onAddButtonClick = onAddIconClick,
             onDeepShortcutLongPress = onDeepShortcutLongPress,
+            blurBackgroundHelper = blurBackgroundHelper,
+            headerContent = headerContent,
         )
     } else { // MainSegmentsStyle.LIST
         ExpandableHybridPopup(
@@ -244,6 +275,8 @@ private fun ComposePopupContent(
             onClickListener = onClickListener,
             onAddButtonClick = onAddIconClick,
             onDeepShortcutLongPress = onDeepShortcutLongPress,
+            blurBackgroundHelper = blurBackgroundHelper,
+            headerContent = headerContent,
         )
     }
 }
@@ -267,6 +300,7 @@ fun ExpandableContainer(
     expandedContent: @Composable () -> Unit,
     modifier: Modifier = Modifier,
     transition: Transition<Boolean>,
+    blurBackgroundHelper: BlurBackgroundHelper,
 ) {
     val animationProgress by
         transition.animateFloat(
@@ -276,11 +310,64 @@ fun ExpandableContainer(
             if (isExpanded) 1f else 0f
         }
 
+    var popupBounds by remember { mutableStateOf(Rect()) }
+    val view = LocalView.current
+    val context = LocalContext.current
+    val cornerRadiusInPx =
+        with(LocalDensity.current) { ComposePopupDimens.popupCornerRadius.toPx() }
+    val blurRadius =
+        with(LocalDensity.current) { dimensionResource(R.dimen.popup_blur_radius).toPx() }
+    val blurDrawable = remember {
+        blurBackgroundHelper.createBlurDrawable(
+            view,
+            blurRadius.toInt(),
+            cornerRadiusInPx,
+            cornerRadiusInPx,
+        )
+    }
+    DisposableEffect(blurDrawable) {
+        onDispose { blurDrawable?.setVisible(false, false) }
+    }
+    val crossWindowBlurModifier =
+        if (blurBackgroundHelper.isBlurEnabled()) {
+            Modifier.drawBehind {
+                drawIntoCanvas { canvas ->
+                    blurBackgroundHelper.drawBlurForContextualMenu(
+                        blurDrawable,
+                        canvas.nativeCanvas,
+                        popupBounds,
+                        cornerRadiusInPx,
+                    )
+                }
+            }
+        } else {
+            SideEffect { blurDrawable?.setVisible(false, false) }
+            null
+        }
+
     Box(
         modifier =
             modifier
                 .clip(RoundedCornerShape(ComposePopupDimens.popupCornerRadius))
-                .background(colorResource(R.color.materialColorSurfaceContainer))
+                .onGloballyPositioned { coordinates ->
+                    val position = coordinates.positionInWindow()
+                    val size = coordinates.size
+                    popupBounds =
+                        Rect(
+                            position.x.toInt(),
+                            position.y.toInt(),
+                            (position.x + size.width).toInt(),
+                            (position.y + size.height).toInt(),
+                        )
+                }
+                .then(crossWindowBlurModifier ?: Modifier)
+                .background(
+                    if (blurBackgroundHelper.isBlurEnabled()) {
+                        Color(BlurBackgroundHelper.getBlurPanelColorWithSE0(context, true))
+                    } else {
+                        colorResource(R.color.materialColorSurfaceContainer)
+                    }
+                )
     ) {
         AnimatedContent(
             targetState = transition.targetState,
@@ -368,6 +455,8 @@ fun ExpandableHybridPopup(
     onClickListener: (PopupClickEvent) -> Unit,
     onAddButtonClick: ((ItemInfoWithIcon) -> Unit)?,
     onDeepShortcutLongPress: (ItemInfoWithIcon, Offset) -> Unit,
+    blurBackgroundHelper: BlurBackgroundHelper,
+    headerContent: (@Composable () -> Unit)? = null,
 ) {
     val systemTransitionState = remember { MutableTransitionState(isSystemShortcutsExpanded) }
     LaunchedEffect(isSystemShortcutsExpanded) {
@@ -397,9 +486,11 @@ fun ExpandableHybridPopup(
                     compactSystemShortcuts,
                     standardSystemShortcuts,
                     onClickListener,
+                    headerContent,
                 )
             },
             transition = systemTransition,
+            blurBackgroundHelper = blurBackgroundHelper,
         )
         if (standardSystemShortcuts.isNotEmpty() && standardDeepShortcuts.isNotEmpty()) {
             Spacer(modifier = Modifier.height(ComposePopupDimens.popupContentSpacerHeight))
@@ -420,6 +511,7 @@ fun ExpandableHybridPopup(
                     )
                 },
                 transition = deepTransition,
+                blurBackgroundHelper = blurBackgroundHelper,
             )
         }
     }
@@ -440,8 +532,10 @@ private fun SystemShortcutsSection(
     compactShortcuts: List<PopupItem>,
     standardShortcuts: List<PopupItem>,
     onClick: (PopupClickEvent) -> Unit,
+    headerContent: (@Composable () -> Unit)? = null,
 ) {
     Column(modifier = Modifier.testTag(SYSTEM_SHORTCUTS_CONTAINER)) {
+        headerContent?.invoke()
         if (compactShortcuts.isNotEmpty()) {
             Row(
                 modifier =

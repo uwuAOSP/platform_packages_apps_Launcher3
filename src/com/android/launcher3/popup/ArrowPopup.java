@@ -54,6 +54,7 @@ import com.android.launcher3.R;
 import com.android.launcher3.Utilities;
 import com.android.launcher3.dragndrop.DragLayer;
 import com.android.launcher3.shortcuts.DeepShortcutView;
+import com.android.launcher3.util.BlurBackgroundHelper;
 import com.android.launcher3.util.RunnableList;
 import com.android.launcher3.util.Themes;
 import com.android.launcher3.views.ActivityContext;
@@ -372,7 +373,11 @@ public abstract class ArrowPopup<T extends ActivityContext> extends AbstractFloa
                     mOutlineRadius, getMeasuredWidth(), getMeasuredHeight(),
                     mArrowOffsetHorizontal, -mArrowOffsetVertical,
                     !mIsAboveIcon, mIsLeftAligned,
-                    mArrowColor));
+                    mActivityContext.getActivityComponent().getBlurBackgroundHelper()
+                            .isBlurEnabled()
+                            ? BlurBackgroundHelper.getBlurPanelColorWithSE0(
+                                    mActivityContext.asContext(), true)
+                            : mArrowColor));
             setElevation(mElevation);
             mArrow.setElevation(mElevation);
         }
