@@ -176,6 +176,9 @@ public class LauncherSwipeHandlerV2 extends AbsSwipeUpHandler<
             mContainer.getRootView().setForceHideBackArrow(true);
             return new LauncherHomeAnimationFactory() {
                 @Override public RectF getWindowTargetRect() { return target; }
+                @Override public android.graphics.Insets getWindowCropInsets() {
+                    return mMomentCompactSwipe.getSystemBarInsets();
+                }
                 @Override protected float getWindowAlpha(float progress) { return 1f; }
                 @Override public void update(RectF currentRect, float progress, float radius,
                         int overlayAlpha) {

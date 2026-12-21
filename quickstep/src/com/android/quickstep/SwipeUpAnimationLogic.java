@@ -21,6 +21,7 @@ import static com.android.launcher3.PagedView.INVALID_PAGE;
 
 import android.animation.Animator;
 import android.content.Context;
+import android.graphics.Insets;
 import android.graphics.Matrix;
 import android.graphics.Matrix.ScaleToFit;
 import android.graphics.Rect;
@@ -199,6 +200,14 @@ public abstract class SwipeUpAnimationLogic implements
          */
         public boolean isWidget() {
             return false;
+        }
+
+        /**
+         * Optional system-bar insets to progressively crop off while uniformly scaling into a
+         * floating target rect (such as Moment Compact) whose aspect ratio differs from fullscreen.
+         */
+        public @Nullable Insets getWindowCropInsets() {
+            return null;
         }
 
         public @NonNull RectF getWindowTargetRect() {
@@ -494,6 +503,7 @@ public abstract class SwipeUpAnimationLogic implements
             if (mTargetTaskView == null) {
                 mHomeToWindowPositionMap.mapRect(mWindowCurrentRect, currentRect);
 
+                final Insets cropInsets = mAnimationFactory.getWindowCropInsets();
                 if (mAnimationFactory.isWidget()) {
                     RectF cropRectF = new RectF();
                     float scale;
@@ -529,6 +539,29 @@ public abstract class SwipeUpAnimationLogic implements
                         mMatrix.invert(inverse);
                         cornerRadius = inverse.mapRadius(windowRadius);
                     }
+                } else if (cropInsets != null) {
+                    // Uniform scale with progressive system-bar removal (status bar + nav bar)
+                    // so tall screens (e.g. 21:9) crop cleanly into 16:9 without squishing.
+                    final float p = Math.max(0f, Math.min(1f, progress));
+                    final float insetTop = Math.min(cropInsets.top, mCropRectF.height() * 0.5f) * p;
+                    final float insetBottom = Math.min(cropInsets.bottom,
+                            Math.max(0f, mCropRectF.height() - insetTop)) * p;
+                    final float availW = Math.max(1f, mCropRectF.width());
+                    final float availH = Math.max(1f, mCropRectF.height() - insetTop - insetBottom);
+                    final float scale = Math.max(
+                            mWindowCurrentRect.width() / availW,
+                            mWindowCurrentRect.height() / availH);
+                    final float visibleW = Math.min(availW, mWindowCurrentRect.width() / scale);
+                    final float visibleH = Math.min(availH, mWindowCurrentRect.height() / scale);
+                    final float cropLeft = mCropRectF.left + (availW - visibleW) * 0.5f;
+                    final float cropTop = mCropRectF.top + insetTop;
+                    final RectF cropRectF = new RectF(
+                            cropLeft, cropTop, cropLeft + visibleW, cropTop + visibleH);
+                    cropRectF.round(mCropRect);
+                    mMatrix.setScale(scale, scale);
+                    mMatrix.postTranslate(
+                            mWindowCurrentRect.left - cropLeft * scale,
+                            mWindowCurrentRect.top - cropTop * scale);
                 } else {
                     mMatrix.setRectToRect(mCropRectF, mWindowCurrentRect, ScaleToFit.FILL);
                 }

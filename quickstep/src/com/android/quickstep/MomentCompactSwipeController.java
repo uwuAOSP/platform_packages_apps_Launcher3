@@ -14,15 +14,15 @@ import android.app.TaskInfo;
 import android.app.WindowConfiguration;
 import android.content.Context;
 import android.content.res.Configuration;
-import android.content.res.TypedArray;
+import android.graphics.Bitmap;
 import android.graphics.Color;
 import android.graphics.Insets;
+import android.graphics.Matrix;
+import android.graphics.Outline;
 import android.graphics.PixelFormat;
 import android.graphics.Rect;
 import android.graphics.RectF;
 import android.graphics.drawable.GradientDrawable;
-import android.graphics.drawable.ColorDrawable;
-import android.graphics.drawable.Drawable;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.IRemoteCallback;
@@ -36,17 +36,23 @@ import android.view.MotionEvent;
 import android.view.RemoteAnimationTarget;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.ViewOutlineProvider;
 import android.view.WindowInsets;
 import android.view.WindowManager;
 import android.view.WindowManagerGlobal;
 import android.view.animation.PathInterpolator;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
+
 import com.android.launcher3.uioverrides.QuickstepLauncher;
+import com.android.systemui.shared.recents.model.ThumbnailData;
 
 import java.util.concurrent.atomic.AtomicBoolean;
 
-/** ArkUI's navigation target UI with Aura's veil handoff, committing to WM-owned Moment Compact. */
+/**
+ * Coordinates the swipe-up-to-Moment-Compact gesture with an anchored M3 Expressive drop slot
+ * and a seamless live-snapshot crossfade into the 16:9 WM-owned Moment Compact window.
+ */
 final class MomentCompactSwipeController {
     private static final String TAG = "MomentCompactSwipe";
     private final Context mContext;
@@ -60,14 +66,10 @@ final class MomentCompactSwipeController {
     private boolean mCandidate;
     private boolean mCommitted;
     private MomentCompactDropTarget mDropTarget;
-    private final RectF mCurrentTaskBounds = new RectF();
     private FrameLayout mCover;
     private FrameLayout mCard;
-    private ImageView mCoverIcon;
-    private Drawable mVeilIcon;
     private int mVeilColor;
     private final RectF mCoverRect = new RectF();
-    private float mCoverProgress = 1f;
     private float mCoverRadius;
     private boolean mCoverRequested;
     private boolean mCoverFading;
@@ -75,7 +77,10 @@ final class MomentCompactSwipeController {
     private WindowManager mCoverManager;
     private QuickstepLauncher mLauncher;
     private TaskInfo mTask;
+    private final RectF mPreviewTarget = new RectF();
     private final RectF mTarget = new RectF();
+    private Insets mSystemBarInsets = Insets.NONE;
+    private int mDisplayHeight;
 
     MomentCompactSwipeController(Context context) {
         mContext = context;
@@ -121,11 +126,10 @@ final class MomentCompactSwipeController {
         }
         final float x = event.getX(), y = event.getY();
         final float up = downY - y;
-        // ArkUI's resting entry region stays fixed while the material follows the card.
         final float dx = (x / width - .86f) / .43f;
         final float dy = Math.max(0f, y / height - .14f) / .20f;
         final float distance = (float) Math.hypot(dx, dy);
-        final float visibility = Math.max(0f, Math.min(1f, (up / height - .32f) / .10f));
+        final float visibility = Math.max(0f, Math.min(1f, (up / height - .28f) / .12f));
         final boolean wasCandidate = mCandidate;
         mCandidate = mAllowed && x >= 0 && x <= width && y >= 0
                 && visibility >= .5f && distance <= (wasCandidate ? 1.12f : 1f);
@@ -135,9 +139,12 @@ final class MomentCompactSwipeController {
         if (event.getActionMasked() == MotionEvent.ACTION_UP && !mCandidate) {
             dismissHint();
         } else if (mAllowed && visibility > 0f) {
+            computeTargetBounds(root, mPreviewTarget);
+            final float targetCorner = getLogicalCornerRadius() * .25f;
             if (mDropTarget == null) {
-                mDropTarget = new MomentCompactDropTarget(root);
-                mDropTarget.setTaskBounds(mCurrentTaskBounds);
+                mDropTarget = new MomentCompactDropTarget(root, mPreviewTarget, targetCorner);
+            } else {
+                mDropTarget.setTargetBounds(mPreviewTarget, targetCorner);
             }
             final float proximity = Math.max(0f, Math.min(1f, (1.5f - distance) / .5f));
             mDropTarget.onMotion(up, proximity * proximity * (3f - 2f * proximity), mCandidate);
@@ -145,6 +152,22 @@ final class MomentCompactSwipeController {
             mDropTarget.onMotion(up, 0f, false);
         }
     }
+
+    private void computeTargetBounds(View root, RectF out) {
+        final Insets bars = root.getRootWindowInsets() == null ? Insets.NONE
+                : root.getRootWindowInsets().getInsetsIgnoringVisibility(
+                        WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout());
+        mSystemBarInsets = bars;
+        mDisplayHeight = root.getHeight();
+        final float width = (root.getWidth() - bars.left - bars.right) * .25f;
+        final float height = Math.min(width * 16f / 9f,
+                root.getHeight() - bars.top - bars.bottom);
+        final float left = root.getWidth() - bars.right - width - dp(16);
+        final float top = bars.top + dp(12);
+        out.set(left, top, left + width, top + height);
+    }
+
+    Insets getSystemBarInsets() { return mSystemBarInsets; }
 
     private boolean eligible(TaskInfo task) {
         return task != null && task.displayId == 0 && task.userId == UserHandle.myUserId()
@@ -164,20 +187,12 @@ final class MomentCompactSwipeController {
         if (!isCandidate() || target == null || target.taskId != mTaskId
                 || !eligible(target.taskInfo) || launcher == null) return false;
         final View root = launcher.getRootView();
-        final Insets bars = root.getRootWindowInsets() == null ? Insets.NONE
-                : root.getRootWindowInsets().getInsetsIgnoringVisibility(
-                        WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout());
-        final float width = (root.getWidth() - bars.left - bars.right) * .25f;
-        final float height = Math.min(width * 16f / 9f,
-                root.getHeight() - bars.top - bars.bottom);
-        final float left = root.getWidth() - bars.right - width - dp(8);
-        final float top = bars.top + dp(8);
-        mTarget.set(left, top, left + width, top + height);
+        computeTargetBounds(root, mTarget);
         mCoverRadius = getLogicalCornerRadius() * .25f;
         mTask = target.taskInfo;
+        mVeilColor = veilFallbackColor(mTask);
         mCommitted = true;
         mCoverRect.set(mTarget);
-        prepareVeilAssets(mTask);
         if (mDropTarget != null) mDropTarget.beginRelease();
         return true;
     }
@@ -192,9 +207,7 @@ final class MomentCompactSwipeController {
     }
 
     void updateTaskBounds(RectF bounds) {
-        if (mCommitted || mRejected) return;
-        mCurrentTaskBounds.set(bounds);
-        if (mDropTarget != null) mDropTarget.setTaskBounds(bounds);
+        // The drop slot stays anchored at the 1:1 target rect rather than chasing the card.
     }
 
     private void dismissHint() {
@@ -214,54 +227,11 @@ final class MomentCompactSwipeController {
                 ? 0xff202124 : 0xfffafafa;
     }
 
-    private int loadVeilColor(TaskInfo task) {
-        final int fallback = veilFallbackColor(task);
-        if (task == null || task.topActivityInfo == null) return fallback;
-        try {
-            final Context app = mContext.createPackageContext(task.topActivityInfo.packageName, 0)
-                    .createConfigurationContext(task.configuration);
-            app.setTheme(task.topActivityInfo.getThemeResource());
-            final TypedArray values = app.obtainStyledAttributes(
-                    new int[] {android.R.attr.windowBackground});
-            final Drawable background;
-            try { background = values.getDrawable(0); }
-            finally { values.recycle(); }
-            final int color = background instanceof ColorDrawable solid ? solid.getColor()
-                    : background instanceof GradientDrawable gradient && gradient.getColor() != null
-                            ? gradient.getColor().getDefaultColor() : Color.TRANSPARENT;
-            return Color.alpha(color) == 255 ? color : fallback;
-        } catch (android.content.pm.PackageManager.NameNotFoundException | RuntimeException error) {
-            return fallback;
-        }
-    }
-
-    private void prepareVeilAssets(TaskInfo task) {
-        mVeilColor = veilFallbackColor(task);
-        final int taskId = mTaskId;
-        UI_HELPER_EXECUTOR.execute(() -> {
-            Drawable icon = null;
-            try {
-                if (task != null && task.topActivityInfo != null) {
-                    icon = task.topActivityInfo.loadIcon(mContext.getPackageManager());
-                }
-            } catch (RuntimeException error) { Log.w(TAG, "Veil icon unavailable", error); }
-            final Drawable result = icon;
-            final int color = loadVeilColor(task);
-            MAIN_EXECUTOR.execute(() -> {
-                if (!mCommitted || taskId != mTaskId) return;
-                mVeilIcon = result;
-                mVeilColor = color;
-                if (mCard != null) mCard.setBackground(background(color));
-                if (mCoverIcon != null && result != null) mCoverIcon.setImageDrawable(result);
-            });
-        });
-    }
-
-    /** Aura's veil follows the committed navigation spring, not a second destination animation. */
+    /** Keeps the live app surface unobstructed during flight; dissolves the drop slot on arrival. */
     void updateCover(RectF rect, float progress, float radius) {
         if (!mCommitted || mCoverFading) return;
         if (mDropTarget != null) {
-            mDropTarget.updateRelease(rect, progress);
+            mDropTarget.updateRelease(progress);
             if (progress >= 1f) {
                 mDropTarget.close();
                 mDropTarget = null;
@@ -269,11 +239,6 @@ final class MomentCompactSwipeController {
         }
         mCoverRect.set(rect);
         mCoverRadius = radius;
-        mCoverProgress = Math.max(0f, Math.min(1f, (progress - .10f) / .20f));
-        if (progress >= .10f && !mCoverRequested && mCover == null) {
-            captureCover(null, () -> { });
-        }
-        applyCoverPose();
     }
 
     private void applyCoverPose() {
@@ -286,20 +251,18 @@ final class MomentCompactSwipeController {
         final float sy = mCoverRect.height() / Math.max(1f, mTarget.height());
         mCard.setScaleX(sx);
         mCard.setScaleY(sy);
-        if (mCard.getBackground() instanceof GradientDrawable background) {
-            background.setCornerRadius(mCoverRadius / Math.max(.001f, Math.min(sx, sy)));
-        }
-        if (mCoverIcon != null) mCoverIcon.setScaleY(sx / Math.max(.001f, sy));
-        mCard.setAlpha(mCoverProgress);
+        mCard.setAlpha(1f);
     }
 
+    /**
+     * Captures a pixel-identical top-cropped snapshot of the landed task at mTarget so the
+     * 21:9 -> 16:9 WM relayout crossfades invisibly without an opaque icon veil.
+     */
     void captureCover(RecentsAnimationController controller, Runnable finish) {
-        if (controller != null) {
-            mCoverRect.set(mTarget);
-            mCoverProgress = 1f;
-            applyCoverPose();
-        }
+        mCoverRect.set(mTarget);
+        mCoverRadius = getLogicalCornerRadius() * .25f;
         if (mCover != null) {
+            applyCoverPose();
             afterCoverDraw(finish);
             return;
         }
@@ -307,10 +270,31 @@ final class MomentCompactSwipeController {
         if (mCoverRequested) return;
         mCoverRequested = true;
         mMain.postDelayed(mRemoveCover, 4500);
-        createLaunchCover();
+        final int taskId = mTaskId;
+        if (controller != null) {
+            UI_HELPER_EXECUTOR.execute(() -> {
+                Bitmap snapshot = null;
+                try {
+                    final ThumbnailData data = controller.screenshotTask(taskId);
+                    if (data != null) snapshot = data.getThumbnail();
+                } catch (RuntimeException e) {
+                    Log.w(TAG, "Unable to capture live task snapshot", e);
+                }
+                final Bitmap captured = snapshot;
+                MAIN_EXECUTOR.execute(() -> {
+                    if (!mCommitted || taskId != mTaskId) {
+                        finishCoverPreparation();
+                        return;
+                    }
+                    createLaunchCover(captured);
+                });
+            });
+        } else {
+            createLaunchCover(null);
+        }
     }
 
-    private void createLaunchCover() {
+    private void createLaunchCover(Bitmap snapshot) {
         if (!mCommitted || mLauncher == null || mLauncher.isDestroyed()) {
             finishCoverPreparation();
             return;
@@ -321,16 +305,42 @@ final class MomentCompactSwipeController {
             mCoverManager = context.getSystemService(WindowManager.class);
             mCover = new FrameLayout(context);
             mCard = new FrameLayout(context);
-            mCard.setBackground(background(mVeilColor));
+            final float cornerRadius = mCoverRadius;
+            mCard.setOutlineProvider(new ViewOutlineProvider() {
+                @Override
+                public void getOutline(View view, Outline outline) {
+                    outline.setRoundRect(0, 0, view.getWidth(), view.getHeight(), cornerRadius);
+                }
+            });
             mCard.setClipToOutline(true);
-            mCover.addView(mCard, new FrameLayout.LayoutParams(
-                    Math.round(mTarget.width()), Math.round(mTarget.height())));
-            final ImageView icon = new ImageView(context);
-            mCoverIcon = icon;
-            icon.setImageDrawable(mVeilIcon != null ? mVeilIcon
-                    : mContext.getPackageManager().getDefaultActivityIcon());
-            icon.setScaleType(ImageView.ScaleType.FIT_CENTER);
-            mCard.addView(icon, new FrameLayout.LayoutParams(dp(48), dp(48), Gravity.CENTER));
+            final int targetW = Math.max(1, Math.round(mTarget.width()));
+            final int targetH = Math.max(1, Math.round(mTarget.height()));
+            if (snapshot != null && !snapshot.isRecycled()
+                    && snapshot.getWidth() > 0 && snapshot.getHeight() > 0) {
+                final ImageView image = new ImageView(context);
+                image.setImageBitmap(snapshot);
+                image.setScaleType(ImageView.ScaleType.MATRIX);
+                // Match SwipeUpAnimationLogic's exact system-bar-stripped 16:9 uniform crop.
+                final float snapW = snapshot.getWidth();
+                final float snapH = snapshot.getHeight();
+                final float scaleY = mDisplayHeight > 0 ? snapH / (float) mDisplayHeight : 1f;
+                final float insetTop = Math.min(mSystemBarInsets.top * scaleY, snapH * 0.5f);
+                final float insetBottom = Math.min(mSystemBarInsets.bottom * scaleY,
+                        Math.max(0f, snapH - insetTop));
+                final float availH = Math.max(1f, snapH - insetTop - insetBottom);
+                final float scale = Math.max((float) targetW / snapW, (float) targetH / availH);
+                final float dx = (targetW - snapW * scale) * 0.5f;
+                final float dy = -insetTop * scale;
+                final Matrix matrix = new Matrix();
+                matrix.setScale(scale, scale);
+                matrix.postTranslate(dx, dy);
+                image.setImageMatrix(matrix);
+                mCard.addView(image, new FrameLayout.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+            } else {
+                mCard.setBackground(background(mVeilColor));
+            }
+            mCover.addView(mCard, new FrameLayout.LayoutParams(targetW, targetH));
             applyCoverPose();
             final WindowManager.LayoutParams lp = new WindowManager.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT,
@@ -396,7 +406,6 @@ final class MomentCompactSwipeController {
                                         final Rect ready = result.getParcelable("bounds", Rect.class);
                                         if (ready != null) {
                                             mCoverRect.set(ready);
-                                            mCoverProgress = 1f;
                                             applyCoverPose();
                                         }
                                         fadeCover();
@@ -429,7 +438,7 @@ final class MomentCompactSwipeController {
         final FrameLayout cover = mCover;
         cover.postOnAnimation(() -> {
             if (mCover != cover) return;
-            cover.animate().alpha(0f).setDuration(160).setStartDelay(0)
+            cover.animate().alpha(0f).setDuration(120).setStartDelay(0)
                     .setInterpolator(new PathInterpolator(.4f, 0f, .2f, 1f))
                     .withEndAction(() -> { if (mCover == cover) removeCover(); }).start();
         });
@@ -448,7 +457,6 @@ final class MomentCompactSwipeController {
         }
         mCover = null;
         mCard = null;
-        mCoverIcon = null;
         mCoverManager = null;
         mCoverRequested = false;
         mCoverFading = false;
