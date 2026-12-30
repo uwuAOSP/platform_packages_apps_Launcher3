@@ -45,6 +45,7 @@ public class FirstPageStatusView extends FrameLayout {
     private final PagerAdapter mAdapter = new PagerAdapter();
     private final FirstPageCompactStatusView mCompactStatusView;
     private final FirstPageMediaStatusView mMediaStatusView;
+    private final FirstPageAssistantView mAssistantView;
     @Nullable
     private final ApiWrapper.MediaDataProvider mMediaDataProvider;
 
@@ -68,6 +69,7 @@ public class FirstPageStatusView extends FrameLayout {
         LayoutInflater.from(context).inflate(R.layout.first_page_status_view, this, true);
         mCompactStatusView = new FirstPageCompactStatusView(context);
         mMediaStatusView = new FirstPageMediaStatusView(context);
+        mAssistantView = new FirstPageAssistantView(context, this::rebuildPages);
         mMediaDataProvider = ApiWrapper.INSTANCE.get(context).createMediaDataProvider();
         bindViews();
         rebuildPages();
@@ -128,6 +130,7 @@ public class FirstPageStatusView extends FrameLayout {
 
     private void startDataSources() {
         mCompactStatusView.setDataSourcesEnabled(true);
+        mAssistantView.start();
         if (mMediaDataProvider != null) {
             mMediaDataProvider.setCallback(this::onMediaInfoUpdated);
             mMediaDataProvider.start();
@@ -136,6 +139,7 @@ public class FirstPageStatusView extends FrameLayout {
 
     private void stopDataSources() {
         mCompactStatusView.setDataSourcesEnabled(false);
+        mAssistantView.stop();
         if (mMediaDataProvider != null) {
             mMediaDataProvider.setCallback(null);
             mMediaDataProvider.stop();
@@ -151,7 +155,8 @@ public class FirstPageStatusView extends FrameLayout {
     }
 
     private void setPages(List<View> pages) {
-        int previousPage = Math.min(mCurrentPage, Math.max(0, pages.size() - 1));
+        View visible = mCurrentPage < mPages.size() ? mPages.get(mCurrentPage) : null;
+        int previousPage = Math.max(0, pages.indexOf(visible));
         mPages.clear();
         mPages.addAll(pages);
         mAdapter.notifyDataSetChanged();
@@ -188,7 +193,6 @@ public class FirstPageStatusView extends FrameLayout {
     private void onMediaInfoUpdated(@Nullable ApiWrapper.MediaInfo mediaInfo) {
         boolean hadMedia = mMediaStatusView.hasMedia();
         mMediaStatusView.setMediaInfo(mediaInfo);
-        mCompactStatusView.setForceTwoLineLayout(mMediaStatusView.hasMedia());
         updatePagerHeight();
         if (hadMedia != mMediaStatusView.hasMedia()) {
             rebuildPages();
@@ -201,6 +205,10 @@ public class FirstPageStatusView extends FrameLayout {
         if (mMediaStatusView.hasMedia()) {
             pages.add(mMediaStatusView);
         }
+        if (mAssistantView.hasCard()) {
+            pages.add(mAssistantView);
+        }
+        mCompactStatusView.setForceTwoLineLayout(pages.size() > 1);
         setPages(pages);
     }
 

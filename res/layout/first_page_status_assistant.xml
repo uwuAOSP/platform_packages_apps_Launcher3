@@ -1,0 +1,58 @@
+<!--
+    SPDX-FileCopyrightText: The uwuAOSP Project
+    SPDX-License-Identifier: Apache-2.0
+-->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/first_page_assistant_card"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:gravity="center_vertical"
+    android:orientation="horizontal"
+    android:paddingTop="@dimen/first_page_status_top_padding"
+    android:paddingBottom="@dimen/first_page_status_media_bottom_padding">
+
+    <ImageView
+        android:id="@+id/first_page_assistant_icon"
+        android:layout_width="@dimen/first_page_status_media_artwork_width"
+        android:layout_height="@dimen/first_page_status_media_artwork_height"
+        android:layout_marginEnd="@dimen/first_page_status_media_icon_spacing"
+        android:importantForAccessibility="no"
+        android:scaleType="fitCenter" />
+
+    <LinearLayout
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_weight="1"
+        android:gravity="center_vertical|start"
+        android:orientation="vertical">
+
+        <TextView
+            android:id="@+id/first_page_assistant_title"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:ellipsize="end"
+            android:fontFamily="@*android:string/config_bodyFontFamilyMedium"
+            android:includeFontPadding="false"
+            android:maxLines="1"
+            android:shadowColor="?attr/workspaceKeyShadowColor"
+            android:shadowDy="0.5"
+            android:shadowRadius="1"
+            android:textColor="?attr/workspaceTextColor"
+            android:textSize="@dimen/first_page_status_media_title_text_size" />
+
+        <TextView
+            android:id="@+id/first_page_assistant_subtitle"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/first_page_status_media_subtitle_spacing"
+            android:ellipsize="end"
+            android:fontFamily="@*android:string/config_bodyFontFamily"
+            android:includeFontPadding="false"
+            android:maxLines="1"
+            android:shadowColor="?attr/workspaceKeyShadowColor"
+            android:shadowDy="0.5"
+            android:shadowRadius="1"
+            android:textColor="?attr/workspaceTextColor"
+            android:textSize="@dimen/first_page_status_media_subtitle_text_size" />
+    </LinearLayout>
+</LinearLayout>
