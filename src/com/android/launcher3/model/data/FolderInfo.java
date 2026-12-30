@@ -84,6 +84,8 @@ public class FolderInfo extends CollectionInfo {
 
     public int options;
 
+    public boolean hasHiddenItems;
+
     public FolderNameInfos suggestedFolderNames;
 
     /**
@@ -230,6 +232,7 @@ public class FolderInfo extends CollectionInfo {
     public void copyFrom(@NonNull ItemInfo info) {
         super.copyFrom(info);
         if (info instanceof FolderInfo fi) {
+            hasHiddenItems = fi.hasHiddenItems;
             contents.addAll(fi.getContents());
         }
     }

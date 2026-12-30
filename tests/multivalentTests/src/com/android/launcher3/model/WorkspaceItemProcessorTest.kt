@@ -61,8 +61,10 @@ import com.android.launcher3.homescreenfiles.HomeScreenFile
 import com.android.launcher3.homescreenfiles.HomeScreenFilesUtils
 import com.android.launcher3.icons.CacheableShortcutInfo
 import com.android.launcher3.icons.IconCache
+import com.android.launcher3.model.data.AppPairInfo
 import com.android.launcher3.model.data.FolderInfo
 import com.android.launcher3.model.data.IconRequestInfo
+import com.android.launcher3.model.data.ItemInfo
 import com.android.launcher3.model.data.ItemInfoWithIcon
 import com.android.launcher3.model.data.LauncherAppWidgetInfo
 import com.android.launcher3.model.data.LauncherAppWidgetInfo.FLAG_UI_NOT_READY
@@ -72,6 +74,7 @@ import com.android.launcher3.model.data.WorkspaceItemInfo.FLAG_RESTORED_ICON
 import com.android.launcher3.model.data.WorkspaceItemInfo.FLAG_RESTORE_STARTED
 import com.android.launcher3.shortcuts.ShortcutKey
 import com.android.launcher3.util.ContentWriter
+import com.android.launcher3.util.IntSparseArrayMap
 import com.android.launcher3.util.PackageManagerHelper
 import com.android.launcher3.util.PackageUserKey
 import com.android.launcher3.util.RoboApiWrapper
@@ -198,6 +201,7 @@ class WorkspaceItemProcessorTest {
         homeScreenFiles: CompletableFuture<Map<Uri, HomeScreenFile>> =
             CompletableFuture.completedFuture(mapOf()),
         automationRepo: AutomationRepository = mContext.appComponent.automationRepository,
+        hiddenPackages: Set<String> = emptySet(),
     ): WorkspaceItemProcessor {
         // Create the loader cursor after all the stubbing is set up as accessing the dagger graph
         // objects initiates the creation of the full tree which starts various API calls on
@@ -246,7 +250,59 @@ class WorkspaceItemProcessorTest {
             workspaceItemSpaceFinder = mockWorkspaceItemSpaceFinder,
             homeScreenFiles = homeScreenFiles,
             automationRepo = automationRepo,
+            hiddenPackages = hiddenPackages,
         )
+    }
+
+    @Test
+    fun hiddenApp_skipsBindingWithoutDeletingShortcut() {
+        itemProcessorUnderTest =
+            createWorkspaceItemProcessorUnderTest(
+                hiddenPackages = setOf(mComponentName.packageName)
+            )
+
+        itemProcessorUnderTest.processItem()
+
+        verify(mockCursor, times(0)).markDeleted(anyOrNull(), anyOrNull())
+        verify(mockCursor, times(0)).checkAndAddItem(any(), any(), anyOrNull())
+        assertThat(mIconRequestInfos).isEmpty()
+    }
+
+    @Test
+    fun hiddenPairMember_removesPairAndPreservesParentFolder() {
+        val folder = FolderInfo().apply { id = 2 }
+        val member = WorkspaceItemInfo().apply { id = 3 }
+        val pair = AppPairInfo(listOf(member)).apply {
+            id = 4
+            container = folder.id
+        }
+        folder.add(pair)
+        folder.add(workspaceInfo)
+        val items = IntSparseArrayMap<ItemInfo>()
+        listOf(folder, pair, member, workspaceInfo).forEach { items.put(it.id, it) }
+
+        WorkspaceItemProcessor.filterHiddenCollections(items, setOf(pair.id))
+
+        assertThat(items[pair.id]).isNull()
+        assertThat(items[member.id]).isNull()
+        assertThat(items[folder.id]).isSameInstanceAs(folder)
+        assertThat(folder.hasHiddenItems).isTrue()
+        assertThat(folder.getContents()).containsExactly(workspaceInfo)
+    }
+
+    @Test
+    fun fullyHiddenFolder_omitsOnlyTheAffectedFolder() {
+        val folder = FolderInfo().apply { id = 2 }
+        val other = FolderInfo().apply { id = 3 }
+        val items = IntSparseArrayMap<ItemInfo>()
+        items.put(folder.id, folder)
+        items.put(other.id, other)
+
+        WorkspaceItemProcessor.filterHiddenCollections(items, setOf(folder.id))
+
+        assertThat(items[folder.id]).isNull()
+        assertThat(items[other.id]).isSameInstanceAs(other)
+        assertThat(other.hasHiddenItems).isFalse()
     }
 
     @Test

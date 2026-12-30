@@ -25,6 +25,7 @@ import android.util.SparseArray
 import androidx.annotation.AnyThread
 import com.android.launcher3.BuildConfig
 import com.android.launcher3.Flags
+import com.android.launcher3.LauncherPrefs
 import com.android.launcher3.LauncherSettings.Favorites.ITEM_TYPE_APP_GROUP
 import com.android.launcher3.LauncherSettings.Favorites.ITEM_TYPE_DEEP_SHORTCUT
 import com.android.launcher3.LauncherSettings.Favorites.ITEM_TYPE_FOLDER
@@ -296,8 +297,10 @@ constructor(
                     operation = { _, accumulator, element -> accumulator.apply { add(element.id) } },
                 )
 
+        val hiddenPackages = LauncherPrefs.HIDDEN_APPS.get(context)
         // Check for diff
         for ((key, modelShortcuts) in modelMap) {
+            if (key in hiddenPackages) continue
             val systemShortcuts = systemMap.remove(key) ?: emptySet()
 
             // Do not use .equals as it can vary based on the type of set
@@ -324,6 +327,7 @@ constructor(
 
         // If there are any extra pinned shortcuts, remove them
         systemMap.keys.forEach { packageName: String ->
+            if (packageName in hiddenPackages) return@forEach
             // Update system state
             try {
                 FileLog.d(

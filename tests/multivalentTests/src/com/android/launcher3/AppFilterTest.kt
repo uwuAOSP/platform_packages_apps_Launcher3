@@ -39,6 +39,8 @@ class AppFilterTest {
     @Mock // Mock the Resources object as well
     private lateinit var mockResources: Resources
 
+    @Mock private lateinit var mockPrefs: LauncherPrefs
+
     @get:Rule val mockitoRule = MockitoJUnit.rule()
 
     private lateinit var appFilter: AppFilter
@@ -48,7 +50,8 @@ class AppFilterTest {
         `when`(mockContext.resources).thenReturn(mockResources) // Link the context and resources
         `when`(mockResources.getStringArray(R.array.filtered_components))
             .thenReturn(arrayOf("com.example.app1/Activity1"))
-        appFilter = AppFilter(mockContext)
+        `when`(mockPrefs.get(LauncherPrefs.HIDDEN_APPS)).thenReturn(emptySet())
+        appFilter = AppFilter(mockContext, mockPrefs)
     }
 
     @Test
@@ -61,5 +64,17 @@ class AppFilterTest {
     fun shouldShowApp_filtered_returnsFalse() {
         val appToHide = ComponentName("com.example.app1", "Activity1")
         assertThat(appFilter.shouldShowApp(appToHide)).isFalse()
+        assertThat(appFilter.isComponentAllowed(appToHide)).isFalse()
+    }
+
+    @Test
+    fun shouldShowApp_hiddenPackage_returnsFalse() {
+        `when`(mockPrefs.get(LauncherPrefs.HIDDEN_APPS)).thenReturn(setOf("com.example.hidden"))
+
+        val hiddenApp = ComponentName("com.example.hidden", "MainActivity")
+
+        assertThat(appFilter.isComponentAllowed(hiddenApp)).isTrue()
+        assertThat(appFilter.shouldShowApp(hiddenApp)).isFalse()
+        assertThat(appFilter.shouldShowPackage("com.example.hidden")).isFalse()
     }
 }

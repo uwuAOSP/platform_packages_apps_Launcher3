@@ -40,6 +40,7 @@ import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Apps
 import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.DeveloperMode
+import androidx.compose.material.icons.outlined.Dialpad
 import androidx.compose.material.icons.outlined.FolderOpen
 import androidx.compose.material.icons.outlined.Gesture
 import androidx.compose.material.icons.outlined.GridView
@@ -49,12 +50,15 @@ import androidx.compose.material.icons.outlined.Palette
 import androidx.compose.material.icons.outlined.RestartAlt
 import androidx.compose.material.icons.outlined.Clear
 import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -71,7 +75,9 @@ import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.shape.CircleShape
 import androidx.navigation.compose.NavHost
@@ -99,6 +105,8 @@ private const val DRAWER_ROUTE = "drawer"
 private const val FOLDER_ROUTE = "folder"
 private const val ICON_PACK_ROUTE = "icon_pack"
 private const val AT_A_GLANCE_ROUTE = "at_a_glance"
+internal const val HIDDEN_APPS_ROUTE = "hidden_apps"
+private const val DIALER_CODE_ROUTE = "dialer_code"
 
 @Composable
 fun LauncherSettingsScreen(startRoute: String? = null) {
@@ -174,8 +182,9 @@ fun LauncherSettingsScreen(startRoute: String? = null) {
                         onOpenDock = { navController.navigate(DOCK_ROUTE) },
                         onOpenSearch = { navController.navigate(SEARCH_ROUTE) },
                         onOpenDrawer = { navController.navigate(DRAWER_ROUTE) },
-                         onOpenFolder = { navController.navigate(FOLDER_ROUTE) },
-                         onOpenIconPack = { navController.navigate(ICON_PACK_ROUTE) },
+                        onOpenFolder = { navController.navigate(FOLDER_ROUTE) },
+                        onOpenIconPack = { navController.navigate(ICON_PACK_ROUTE) },
+                        onOpenHiddenApps = { navController.navigate(HIDDEN_APPS_ROUTE) },
                     )
                 }
             }
@@ -274,6 +283,11 @@ fun LauncherSettingsScreen(startRoute: String? = null) {
                     AtAGlanceSettingsContent(padding)
                 }
             }
+            listOf(HIDDEN_APPS_ROUTE, DIALER_CODE_ROUTE).forEach { route ->
+                composable(route) {
+                    HiddenAppsSettingsScreen(editCode = route == DIALER_CODE_ROUTE)
+                }
+            }
         }
     }
 }
@@ -362,12 +376,18 @@ private fun dockPreferenceIcon(): @Composable () -> Unit = {
 }
 
 @Composable
-private fun SettingsSearchBar(query: String, onQueryChange: (String) -> Unit) {
+internal fun SettingsSearchBar(
+    query: String,
+    onQueryChange: (String) -> Unit,
+    hint: Int = R.string.settings_search,
+    onSearch: () -> Unit = {},
+) {
+    val focusManager = LocalFocusManager.current
     Surface(
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 16.dp, vertical = 8.dp)
-            .heightIn(min = 72.dp),
+            .heightIn(min = 56.dp),
         shape = CircleShape,
         color = MaterialTheme.colorScheme.surfaceContainerLowest,
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
@@ -388,21 +408,29 @@ private fun SettingsSearchBar(query: String, onQueryChange: (String) -> Unit) {
                 onValueChange = onQueryChange,
                 modifier = Modifier
                     .weight(1f)
-                    .padding(start = 12.dp),
+                    .padding(start = 12.dp)
+                    .heightIn(min = 48.dp),
                 singleLine = true,
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                keyboardActions = KeyboardActions(onSearch = {
+                    focusManager.clearFocus()
+                    onSearch()
+                }),
                 textStyle = MaterialTheme.typography.bodyLarge.copy(
                     color = MaterialTheme.colorScheme.onSurface,
                 ),
                 cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
                 decorationBox = { innerTextField ->
-                    if (query.isEmpty()) {
-                        Text(
-                            text = stringResource(R.string.settings_search),
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            style = MaterialTheme.typography.bodyLarge,
-                        )
+                    Box(contentAlignment = Alignment.CenterStart) {
+                        if (query.isEmpty()) {
+                            Text(
+                                text = stringResource(hint),
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                style = MaterialTheme.typography.bodyLarge,
+                            )
+                        }
+                        innerTextField()
                     }
-                    innerTextField()
                 },
             )
             if (query.isNotEmpty()) {
@@ -449,6 +477,16 @@ private val SETTINGS_SEARCH_RESULTS = listOf(
     SettingsSearchResult(R.string.icon_settings_title, ICON_PACK_ROUTE, "icons icon pack theme"),
     SettingsSearchResult(R.string.home_icon_size, ICON_PACK_ROUTE, "home screen icon size"),
     SettingsSearchResult(R.string.drawer_icon_size, ICON_PACK_ROUTE, "drawer icon size"),
+    SettingsSearchResult(
+        R.string.hidden_apps_title,
+        HIDDEN_APPS_ROUTE,
+        "hidden apps privacy hide 隐私",
+    ),
+    SettingsSearchResult(
+        R.string.dialer_code_title,
+        DIALER_CODE_ROUTE,
+        "dialer secret code phone 暗码 拨号盘访问代码",
+    ),
 )
 
 private fun settingsRouteIcon(route: String): @Composable () -> Unit = when (route) {
@@ -459,6 +497,12 @@ private fun settingsRouteIcon(route: String): @Composable () -> Unit = when (rou
     FOLDER_ROUTE -> settingsPreferenceIcon(Icons.Outlined.FolderOpen, SettingsIconTone.Secondary)
     ICON_PACK_ROUTE -> settingsPreferenceIcon(Icons.Outlined.Palette, SettingsIconTone.Tertiary)
     AT_A_GLANCE_ROUTE -> settingsPreferenceIcon(Icons.Outlined.AutoAwesome, SettingsIconTone.Primary)
+    HIDDEN_APPS_ROUTE ->
+        settingsPreferenceIcon(Icons.Outlined.VisibilityOff, SettingsIconTone.Primary)
+    DIALER_CODE_ROUTE -> settingsPreferenceIcon(
+        Icons.Outlined.Dialpad,
+        SettingsIconTone.Secondary,
+    )
     else -> settingsPreferenceIcon(Icons.Outlined.DeveloperMode, SettingsIconTone.Secondary)
 }
 
@@ -507,6 +551,7 @@ private fun MainSettingsContent(
     onOpenDrawer: () -> Unit,
     onOpenFolder: () -> Unit,
     onOpenIconPack: () -> Unit,
+    onOpenHiddenApps: () -> Unit,
 ) {
     val context = LocalContext.current
 
@@ -614,6 +659,18 @@ private fun MainSettingsContent(
                             SettingsIconTone.Primary,
                         )
                         override val onClick = onOpenDrawer
+                    }
+                )
+            }
+            Category(title = context.getString(R.string.settings_privacy_section)) {
+                Preference(
+                    model = object : PreferenceModel {
+                        override val title = context.getString(R.string.hidden_apps_title)
+                        override val summary = {
+                            context.getString(R.string.hidden_apps_summary)
+                        }
+                        override val icon = settingsRouteIcon(HIDDEN_APPS_ROUTE)
+                        override val onClick = onOpenHiddenApps
                     }
                 )
             }

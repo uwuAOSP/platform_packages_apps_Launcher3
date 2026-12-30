@@ -20,7 +20,9 @@
 <manifest
     xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools"
-    package="com.android.launcher3">
+    package="com.android.launcher3"
+    android:versionCode="39"
+    android:versionName="17.2">
     <uses-sdk android:targetSdkVersion="33" android:minSdkVersion="30"
         tools:overrideLibrary="com.kieronquinn.app.smartspacer.sdk.client"/>
     <!--

@@ -120,4 +120,26 @@
     <string name="icon_crop_cancel">Cancel crop</string>
     <string name="icon_crop_use">Use</string>
     <string name="icon_crop_instructions">Drag to move and pinch to zoom</string>
+
+    <string name="settings_privacy_section">Privacy</string>
+    <string name="hidden_apps_title">Hidden apps</string>
+    <string name="hidden_apps_summary">Choose apps to hide and set a dialer code</string>
+    <string name="hidden_apps_count">Hidden (%1$d)</string>
+    <string name="hidden_apps_empty">No launchable apps found</string>
+    <string name="hidden_apps_no_results">No matching apps</string>
+    <string name="hidden_apps_unhide_all">Unhide all apps?</string>
+    <string name="hidden_apps_unhide_confirmation">Apps will reappear in the app drawer, search and on the home screen.</string>
+    <string name="hidden_apps_unhide">Unhide all</string>
+    <string name="hidden_apps_drawer_empty">No hidden apps yet</string>
+    <string name="hidden_apps_choose">Choose apps to hide</string>
+    <string name="dialer_code_title">Dialer access code</string>
+    <string name="dialer_code_summary">Dial *#*#code#*#* to open hidden apps</string>
+    <string name="dialer_code_instructions">Enter 1 to 16 digits. Type the full sequence in Phone to open hidden apps.</string>
+    <string name="dialer_code_hint">Access code</string>
+    <string name="dialer_code_save">Save</string>
+    <string name="dialer_code_saved">Access code saved</string>
+    <string name="dialer_code_invalid">Enter at least one digit</string>
+    <string name="dialer_code_reset">Use default (%1$s)</string>
+    <string name="dialer_code_show">Show code</string>
+    <string name="dialer_code_hide">Hide code</string>
 </resources>

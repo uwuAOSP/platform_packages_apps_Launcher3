@@ -506,7 +506,7 @@ public class LoaderTask implements Runnable {
                         mIsSafeModeEnabled, installingPkgs, isSdCardReady, widgetInflater,
                         mPmHelper, mWorkspaceIconRequestInfos, unlockedUsers, allDeepShortcuts,
                         mWidgetSizeHandler, mWorkspaceItemSpaceFinder, mHomeScreenFilesQueryResult,
-                        mAutomationRepo);
+                        mAutomationRepo, mPrefs.get(LauncherPrefs.HIDDEN_APPS));
 
                 if (mStopped) {
                     Log.w(TAG, "loadWorkspaceImpl: Loader stopped, skipping item processing");

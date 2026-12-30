@@ -28,6 +28,7 @@ import android.net.Uri
 import android.text.TextUtils
 import android.util.Log
 import android.util.LongSparseArray
+import androidx.annotation.VisibleForTesting
 import com.android.launcher3.Flags
 import com.android.launcher3.InvariantDeviceProfile
 import com.android.launcher3.LauncherSettings.Favorites
@@ -101,9 +102,11 @@ class WorkspaceItemProcessor(
     private val workspaceItemSpaceFinder: WorkspaceItemSpaceFinder,
     private val homeScreenFiles: CompletableFuture<Map<Uri, HomeScreenFile>>,
     private val automationRepo: AutomationRepository,
+    private val hiddenPackages: Set<String>,
 ) {
 
     private val loadedItems = IntSparseArrayMap<ItemInfo>()
+    private val containersWithHiddenItems = mutableSetOf<Int>()
 
     private val tempPackageKey = PackageUserKey(null, null)
 
@@ -172,6 +175,10 @@ class WorkspaceItemProcessor(
                 "No target package for item id=${c.id}",
                 RestoreError.APP_NO_TARGET_PACKAGE,
             )
+            return
+        }
+        if (targetPkg in hiddenPackages) {
+            if (c.container >= 0) containersWithHiddenItems.add(c.container)
             return
         }
         val appInfoWrapper = ApplicationInfoWrapper(context, targetPkg, c.user)
@@ -523,6 +530,9 @@ class WorkspaceItemProcessor(
      */
     private fun processWidget() {
         val component = ComponentName.unflattenFromString(c.appWidgetProvider!!)!!
+        if (component.packageName in hiddenPackages) {
+            return
+        }
         val appWidgetInfo = LauncherAppWidgetInfo(c.appWidgetId, component)
         c.applyCommonProperties(appWidgetInfo)
         appWidgetInfo.spanX = c.spanX
@@ -743,6 +753,7 @@ class WorkspaceItemProcessor(
         // Remove dead items
         val itemsDeleted = c.commitDeleted()
 
+        filterHiddenCollections(loadedItems, containersWithHiddenItems)
         processFolderItems()
         // After all items have been processed and added to the BgDataModel, this method
         // requests high-res icons for the items that are part of an app pair.
@@ -784,6 +795,26 @@ class WorkspaceItemProcessor(
 
     companion object {
         private const val TAG = "WorkspaceItemProcessor"
+
+        @VisibleForTesting
+        fun filterHiddenCollections(items: IntSparseArrayMap<ItemInfo>, containerIds: Set<Int>) {
+            for (id in containerIds) {
+                val folder =
+                    when (val collection = items[id]) {
+                        is FolderInfo -> collection
+                        is AppPairInfo -> {
+                            collection.getAppContents().forEach { items.remove(it.id) }
+                            items.remove(id)
+                            val parent = items[collection.container] as? FolderInfo ?: continue
+                            parent.getContents().remove(collection)
+                            parent
+                        }
+                        else -> continue
+                    }
+                folder.hasHiddenItems = true
+                if (folder.getContents().isEmpty()) items.remove(folder.id)
+            }
+        }
 
         // language=sql
         private const val EMPTY_FOLDER_QUERY =

@@ -27,6 +27,7 @@ import android.content.pm.LauncherApps
 import android.content.pm.ShortcutInfo
 import android.os.UserHandle
 import androidx.annotation.VisibleForTesting
+import com.android.launcher3.AppFilter
 import com.android.launcher3.LauncherModel
 import com.android.launcher3.LauncherModel.ModelUpdateTask
 import com.android.launcher3.LauncherSettings.Favorites
@@ -63,6 +64,7 @@ constructor(
     @Assisted private val maxItemCount: Int,
     @Assisted private val predictorState: PredictorState,
 ) : ItemFactory<ItemInfo> {
+    private val appFilter = AppFilter(context)
 
     // Number of items persisted can be different than what is needed if the grid changed between
     // the two operations
@@ -78,6 +80,9 @@ constructor(
                     context
                         .getSystemService(LauncherApps::class.java)
                         ?.resolveActivity(intent, user) ?: return null
+                if (!appFilter.shouldShowApp(lai.componentName)) {
+                    return null
+                }
                 val info =
                     AppInfo(
                         lai,
@@ -97,6 +102,9 @@ constructor(
                 val si: ShortcutInfo =
                     key.buildRequest(context).query(ShortcutRequest.PINNED).getOrNull(0)
                         ?: return null
+                if (!appFilter.shouldShowPackage(si.getPackage())) {
+                    return null
+                }
                 val wii = WorkspaceItemInfo(si, context)
                 wii.container = predictorState.containerId
                 iconCache.getShortcutIcon(wii, si)

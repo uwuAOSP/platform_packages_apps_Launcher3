@@ -30,6 +30,7 @@ import android.os.UserHandle;
 
 import androidx.annotation.NonNull;
 
+import com.android.launcher3.AppFilter;
 import com.android.launcher3.ConstantItem;
 import com.android.launcher3.LauncherModel.ModelUpdateTask;
 import com.android.launcher3.LauncherPrefs;
@@ -71,6 +72,7 @@ public class PredictionUpdateTask implements ModelUpdateTask {
             @NonNull AllAppsList apps) {
         IconCache iconCache = taskController.getIconCache();
         Context context = taskController.getContext();
+        AppFilter appFilter = new AppFilter(context);
 
         // TODO: remove this
         LauncherPrefs.get(context).put(LAST_PREDICTION_ENABLED, !mTargets.isEmpty());
@@ -84,6 +86,9 @@ public class PredictionUpdateTask implements ModelUpdateTask {
 
         List<ItemInfo> items = new ArrayList<>(mTargets.size());
         for (AppTarget target : mTargets) {
+            if (!appFilter.shouldShowPackage(target.getPackageName())) {
+                continue;
+            }
             WorkspaceItemInfo itemInfo;
             ShortcutInfo si = target.getShortcutInfo();
             if (si != null) {
@@ -97,6 +102,9 @@ public class PredictionUpdateTask implements ModelUpdateTask {
                     continue;
                 }
                 ComponentName cn = new ComponentName(target.getPackageName(), className);
+                if (!appFilter.shouldShowApp(cn)) {
+                    continue;
+                }
                 UserHandle user = target.getUser();
                 itemInfo = apps.data.stream()
                         .filter(info -> user.equals(info.user) && cn.equals(info.componentName))

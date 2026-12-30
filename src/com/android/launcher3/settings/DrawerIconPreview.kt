@@ -43,6 +43,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
+import com.android.launcher3.AppFilter
 import com.android.launcher3.InvariantDeviceProfile
 import com.android.launcher3.R
 import kotlinx.coroutines.Dispatchers
@@ -66,8 +67,10 @@ internal fun DrawerIconPreview(
     val apps by produceState<List<DrawerPreviewItem>>(emptyList(), context) {
         value = withContext(Dispatchers.IO) {
             runCatching {
+                val filter = AppFilter(context)
                 context.getSystemService(LauncherApps::class.java)
                     ?.getActivityList(null, Process.myUserHandle())
+                    ?.filter { filter.shouldShowApp(it.componentName) }
                     ?.sortedBy { it.label.toString().lowercase() }
                     ?.take(12)
                     ?.map { activity ->

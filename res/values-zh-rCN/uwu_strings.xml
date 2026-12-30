@@ -86,4 +86,26 @@
     <string name="icon_crop_cancel">取消裁切</string>
     <string name="icon_crop_use">使用</string>
     <string name="icon_crop_instructions">拖动图片调整位置，双指缩放</string>
+
+    <string name="settings_privacy_section">隐私</string>
+    <string name="hidden_apps_title">隐藏应用</string>
+    <string name="hidden_apps_summary">选择要隐藏的应用，设置拨号盘访问码</string>
+    <string name="hidden_apps_count">已隐藏（%1$d）</string>
+    <string name="hidden_apps_empty">未找到可启动的应用</string>
+    <string name="hidden_apps_no_results">没有匹配的应用</string>
+    <string name="hidden_apps_unhide_all">取消隐藏所有应用？</string>
+    <string name="hidden_apps_unhide_confirmation">应用将重新出现在应用抽屉、搜索结果和主屏幕上。</string>
+    <string name="hidden_apps_unhide">全部显示</string>
+    <string name="hidden_apps_drawer_empty">还没有隐藏应用</string>
+    <string name="hidden_apps_choose">选择要隐藏的应用</string>
+    <string name="dialer_code_title">拨号盘访问码</string>
+    <string name="dialer_code_summary">在拨号盘输入 *#*#访问码#*#* 打开隐藏应用</string>
+    <string name="dialer_code_instructions">设置 1 至 16 位数字。在拨号盘输入完整代码即可打开隐藏应用。</string>
+    <string name="dialer_code_hint">访问码</string>
+    <string name="dialer_code_save">保存</string>
+    <string name="dialer_code_saved">访问码已保存</string>
+    <string name="dialer_code_invalid">请至少输入一位数字</string>
+    <string name="dialer_code_reset">使用默认访问码（%1$s）</string>
+    <string name="dialer_code_show">显示访问码</string>
+    <string name="dialer_code_hide">隐藏访问码</string>
 </resources>

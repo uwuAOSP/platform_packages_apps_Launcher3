@@ -350,6 +350,18 @@ constructor(@ApplicationContext private val encryptedContext: Context) {
         val DEVELOPER_OPTIONS_ENABLED = backedUpItem("pref_developer_options_enabled", false)
 
         @JvmField
+        val HIDDEN_APPS = backedUpItem(
+            SettingsActivity.HIDDEN_APPS_PREFERENCE_KEY,
+            emptySet<String>(),
+        )
+
+        @JvmField
+        val DIALER_SECRET_CODE = backedUpItem(
+            SettingsActivity.DIALER_SECRET_CODE_PREFERENCE_KEY,
+            SettingsActivity.DEFAULT_DIALER_SECRET_CODE,
+        )
+
+        @JvmField
         val WORKSPACE_ITEMS_LABEL_HIDDEN = backedUpItem("pref_workspace_items_label_hidden", false)
 
         @JvmField
