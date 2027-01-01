@@ -19,6 +19,7 @@ package com.android.launcher3.model
 import android.content.ComponentName
 import android.content.Intent
 import android.content.pm.ApplicationInfo
+import android.content.pm.LauncherActivityInfo
 import android.content.pm.LauncherApps
 import android.content.pm.PackageInstaller
 import android.content.pm.ShortcutInfo
@@ -308,6 +309,33 @@ class WorkspaceItemProcessorTest {
         verify(mockCursor, times(2)).markRestored()
         assertThat(mIconRequestInfos).containsExactly(mockIconRequestInfo)
         verify(mockCursor).checkAndAddItem(eq(workspaceInfo), any(), anyOrNull())
+    }
+
+    @Test
+    fun `Assistant settings activity without a launcher entry does not restore an old icon`() {
+        verifyRetiredAppIcon("org.uwuaosp.assistant", "AssistantActivity")
+    }
+
+    @Test
+    fun `Settings extension without a launcher entry does not restore an old icon`() {
+        verifyRetiredAppIcon("org.uwuaosp.settingsext", "SettingsExtActivity")
+    }
+
+    private fun verifyRetiredAppIcon(pkg: String, activity: String) {
+        val component = ComponentName(pkg, "$pkg.$activity")
+        val intent = Intent.makeMainActivity(component)
+        realCursorRow.add(INTENT, intent.toUri(0))
+        doReturn(true).whenever(mLauncherApps).isPackageEnabled(pkg, mUserHandle)
+        doReturn(true).whenever(mLauncherApps).isActivityEnabled(component, mUserHandle)
+        doReturn(emptyList<LauncherActivityInfo>())
+            .whenever(mLauncherApps)
+            .getActivityList(pkg, mUserHandle)
+
+        itemProcessorUnderTest = createWorkspaceItemProcessorUnderTest()
+        itemProcessorUnderTest.processItem()
+
+        verify(mockCursor).markDeleted(any(), eq(RestoreError.APP_NO_LAUNCH_INTENT))
+        verify(mockCursor, times(0)).checkAndAddItem(any(), any(), anyOrNull())
     }
 
     @Test

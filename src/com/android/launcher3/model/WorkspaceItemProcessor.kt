@@ -184,7 +184,13 @@ class WorkspaceItemProcessor(
             // If the component is already present
             val isActivityEnabled =
                 try {
-                    launcherApps.isActivityEnabled(cn, c.user)
+                    // These activities stay enabled for Settings after their app icons are retired.
+                    // Restore an old icon only if the installed version still offers it to Launcher.
+                    if (c.itemType == Favorites.ITEM_TYPE_APPLICATION && cn in LEGACY_APP_ICONS) {
+                        launcherApps.getActivityList(targetPkg, c.user).any { it.componentName == cn }
+                    } else {
+                        launcherApps.isActivityEnabled(cn, c.user)
+                    }
                 } catch (exception: Exception) {
                     FileLog.w(TAG, "Error checking activity enabled for component:$cn", exception)
                     false
@@ -784,6 +790,11 @@ class WorkspaceItemProcessor(
 
     companion object {
         private const val TAG = "WorkspaceItemProcessor"
+        private val LEGACY_APP_ICONS =
+            setOf(
+                ComponentName.createRelative("org.uwuaosp.assistant", ".AssistantActivity"),
+                ComponentName.createRelative("org.uwuaosp.settingsext", ".SettingsExtActivity"),
+            )
 
         // language=sql
         private const val EMPTY_FOLDER_QUERY =
