@@ -20,6 +20,7 @@ import android.graphics.drawable.Drawable;
 import android.net.Uri;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.SystemProperties;
 import android.os.UserManager;
 import android.text.TextUtils;
 import android.view.LayoutInflater;
@@ -75,7 +76,7 @@ final class FirstPageAssistantView extends FrameLayout implements ScreenOnTracke
     }
 
     void start() {
-        if (mActive) return;
+        if (mActive || !SystemProperties.getBoolean("ro.uwu.test_features", false)) return;
         mActive = true;
         ScreenOnTracker tracker = ScreenOnTracker.INSTANCE.get(getContext());
         tracker.addListener(this);
