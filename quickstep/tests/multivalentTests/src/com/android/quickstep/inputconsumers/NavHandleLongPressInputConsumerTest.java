@@ -48,6 +48,7 @@ import static org.mockito.Mockito.when;
 
 import android.os.SystemClock;
 import android.view.MotionEvent;
+import android.view.ViewConfiguration;
 
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.filters.SmallTest;
@@ -138,6 +139,39 @@ public class NavHandleLongPressInputConsumerTest {
     @Test
     public void testGetType() {
         assertThat(mUnderTest.getType() & InputConsumer.TYPE_NAV_HANDLE_LONG_PRESS).isNotEqualTo(0);
+    }
+
+    @Test
+    public void testGestureBarHoldCancelsMomentTapWithoutStartingSearch() {
+        when(mNavHandle.canNavHandleBeLongPressed()).thenCallRealMethod();
+        initializeObjectUnderTest();
+
+        mUnderTest.onMotionEvent(generateCenteredMotionEvent(ACTION_DOWN));
+        long upTime = mDownTimeMs + ViewConfiguration.getLongPressTimeout();
+        mUnderTest.onMotionEvent(MotionEvent.obtain(mDownTimeMs, upTime, ACTION_UP,
+                mScreenWidth / 2f, 0, 0));
+
+        verify(mNavHandleLongPressHandler, never()).onTouchStarted(any());
+        verify(mNavHandleLongPressHandler, never()).onTouchFinished(any(), any());
+        verify(mNavHandleLongPressHandler, never()).getLongPressRunnable(any(), anyInt());
+        verify(mNavHandle).onNavHandleTapCancelled(anyInt());
+        verify(mNavHandle, never()).onNavHandleTap(anyLong(), anyInt(), anyInt());
+        verify(mDelegate, times(2)).onMotionEvent(any());
+    }
+
+    @Test
+    public void testGestureBarShortTapsStillReachMoment() {
+        when(mNavHandle.canNavHandleBeLongPressed()).thenCallRealMethod();
+        initializeObjectUnderTest();
+
+        for (int i = 0; i < 2; i++) {
+            mUnderTest.onMotionEvent(generateCenteredMotionEvent(ACTION_DOWN));
+            mUnderTest.onMotionEvent(generateCenteredMotionEvent(ACTION_UP));
+        }
+
+        verify(mNavHandle, times(2)).onNavHandleTap(anyLong(), anyInt(), anyInt());
+        verify(mNavHandle, never()).onNavHandleTapCancelled(anyInt());
+        verify(mNavHandleLongPressHandler, never()).onTouchStarted(any());
     }
 
     @Test

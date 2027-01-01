@@ -76,7 +76,6 @@ public class NavHandleLongPressInputConsumer extends DelegateInputConsumer {
     private final boolean mDeepPressEnabled;
     private @Nullable NavHandle mNavHandle;
     private final NavHandle mMomentTapReceiver;
-    private final boolean mCanLongPress;
     private StatsLogManager mStatsLogManager;
     private final TopTaskTracker mTopTaskTracker;
     private final GestureState mGestureState;
@@ -106,6 +105,8 @@ public class NavHandleLongPressInputConsumer extends DelegateInputConsumer {
             NavHandle momentTapReceiver,
             GestureState gestureState) {
         super(gestureState.getDisplayId(), delegate, inputMonitor);
+        mNavHandle = navHandle.canNavHandleBeLongPressed() ? navHandle : null;
+        mMomentTapReceiver = momentTapReceiver;
         mScreenWidth = DisplayController.INSTANCE.get(context).getInfo().currentSize.x;
         mDeepPressEnabled = DeviceConfigWrapper.get().getEnableLpnhDeepPress();
         ContextualSearchStateManager contextualSearchStateManager =
@@ -124,7 +125,7 @@ public class NavHandleLongPressInputConsumer extends DelegateInputConsumer {
         float twoStageSlopMultiplier =
                 (DeviceConfigWrapper.get().getTwoStageSlopPercentage() / 100f);
         float twoStageSlopMultiplierSquared = twoStageSlopMultiplier * twoStageSlopMultiplier;
-        if (DeviceConfigWrapper.get().getEnableLpnhTwoStages()) {
+        if (mNavHandle != null && DeviceConfigWrapper.get().getEnableLpnhTwoStages()) {
             // For 2 stages, the outer touch slop should match gesture nav.
             mTouchSlopSquared = gestureNavTouchSlopSquared * twoStageSlopMultiplierSquared;
             mOuterTouchSlopSquared = gestureNavTouchSlopSquared;
@@ -145,9 +146,6 @@ public class NavHandleLongPressInputConsumer extends DelegateInputConsumer {
             Log.d(TAG, "mTouchSlopSquared=" + mTouchSlopSquared);
             Log.d(TAG, "mOuterTouchSlopSquared=" + mOuterTouchSlopSquared);
         }
-        mNavHandle = navHandle;
-        mMomentTapReceiver = momentTapReceiver;
-        mCanLongPress = navHandle.canNavHandleBeLongPressed();
         mNavHandleWidth = navHandle.getNavHandleWidth(context);
         mNavHandleLongPressHandler = NavHandleLongPressHandler.newInstance(context);
         mStatsLogManager = StatsLogManager.newInstance(context);
@@ -208,8 +206,6 @@ public class NavHandleLongPressInputConsumer extends DelegateInputConsumer {
                 if (mTapCandidate) {
                     if (mNavHandle != null) {
                         mNavHandleLongPressHandler.onTouchStarted(mNavHandle);
-                    }
-                    if (mCanLongPress) {
                         MAIN_EXECUTOR.getHandler().postDelayed(mTriggerLongPress, mLongPressTimeout);
                     }
                 } else {
@@ -230,7 +226,7 @@ public class NavHandleLongPressInputConsumer extends DelegateInputConsumer {
                 if (DEBUG_NAV_HANDLE) {
                     Log.d(TAG, "ACTION_MOVE distanceSquared=" + distanceSquared);
                 }
-                if (mCanLongPress && DeviceConfigWrapper.get().getEnableLpnhTwoStages()) {
+                if (mNavHandle != null && DeviceConfigWrapper.get().getEnableLpnhTwoStages()) {
                     if (mTouchSlopSquared < distanceSquared
                             && distanceSquared <= mOuterTouchSlopSquared) {
                         MAIN_EXECUTOR.getHandler().removeCallbacks(mTriggerLongPress);
@@ -254,7 +250,11 @@ public class NavHandleLongPressInputConsumer extends DelegateInputConsumer {
                 }
             }
             case MotionEvent.ACTION_UP -> {
-                if (mTapCandidate) {
+                // Tap-only handles have no long-press timer to cancel a held Moment tap.
+                if (mTapCandidate && mNavHandle == null
+                        && ev.getEventTime() - ev.getDownTime() >= mLongPressTimeout) {
+                    mMomentTapReceiver.onNavHandleTapCancelled(getDisplayId());
+                } else if (mTapCandidate) {
                     mMomentTapReceiver.onNavHandleTap(
                             ev.getEventTime(), getDisplayId(), mMomentTargetTaskId);
                 }

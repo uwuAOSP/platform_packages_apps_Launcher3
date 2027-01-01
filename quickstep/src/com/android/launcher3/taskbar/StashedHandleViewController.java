@@ -433,7 +433,10 @@ public class StashedHandleViewController implements TaskbarControllers.LoggableT
 
     @Override
     public boolean canNavHandleBeLongPressed() {
-        return isStashedHandleVisible();
+        // On phones this controller also draws the gesture bar in place of SystemUI.
+        TaskbarActivityContext activity = mActivityRef.get();
+        return activity != null && !activity.getDeviceProfile().getDeviceProperties().isPhone()
+                && isStashedHandleVisible();
     }
 
     @Override
