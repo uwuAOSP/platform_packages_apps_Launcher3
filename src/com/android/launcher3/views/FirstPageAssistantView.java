@@ -20,7 +20,6 @@ import android.graphics.drawable.Drawable;
 import android.net.Uri;
 import android.os.Handler;
 import android.os.Looper;
-import android.os.SystemProperties;
 import android.os.UserManager;
 import android.text.TextUtils;
 import android.view.LayoutInflater;
@@ -32,6 +31,8 @@ import androidx.annotation.Nullable;
 
 import com.android.launcher3.R;
 import com.android.launcher3.util.ScreenOnTracker;
+
+import org.uwuaosp.intelligence.flags.Flags;
 
 /** Optional first-page status item. IPC does not run on the UI thread or bind a system service. */
 final class FirstPageAssistantView extends FrameLayout implements ScreenOnTracker.ScreenOnListener {
@@ -76,7 +77,7 @@ final class FirstPageAssistantView extends FrameLayout implements ScreenOnTracke
     }
 
     void start() {
-        if (mActive || !SystemProperties.getBoolean("ro.uwu.test_features", false)) return;
+        if (mActive || !Flags.uwuAssistant()) return;
         mActive = true;
         ScreenOnTracker tracker = ScreenOnTracker.INSTANCE.get(getContext());
         tracker.addListener(this);
